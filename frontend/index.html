@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-w8KlTtQCa9cjFnWVltOD9Yc+iBHUzqLuW1EIzLjyNX8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://geocoding-api.open-meteo.com https://api.open-meteo.com https://api.frankfurter.dev https://api.coingecko.com https://pt.wikipedia.org http://127.0.0.1:43187; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0d12">
-  <title>KALKI — Personal AI Assistant</title>
+  <meta name="theme-color" content="#000000">
+  <title>Jarvis by Henrique</title>
   <link rel="stylesheet" href="style.css?v=gemini-key-settings-1">
   <link rel="stylesheet" href="everyday-tools.css?v=kalki-1">
   <link rel="stylesheet" href="layout-fix.css?v=two-mode-1">
@@ -13,39 +14,35 @@
   <link rel="stylesheet" href="professional-ui.css?v=scroll-fix-1">
   <link rel="stylesheet" href="motion-enhancements.css?v=0.1.0">
   <link rel="stylesheet" href="kalki-effects.css?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="jarvis-core.css?v=1">
+  <link rel="stylesheet" href="jarvis-ui.css?v=1">
   <style>.advanced-intelligence-panel{margin:18px auto 0;max-width:760px;border:1px solid rgba(176,164,255,.28);border-radius:18px;background:linear-gradient(145deg,rgba(25,29,42,.92),rgba(12,15,24,.9));box-shadow:0 14px 40px #0004;overflow:hidden}.ai-panel-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}.ai-panel-head strong,.ai-panel-head small{display:block}.ai-panel-head small{color:var(--muted);font-size:10px;margin-top:4px}.ai-collapse{border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:18px}.ai-panel-body{padding:0 16px 16px}.ai-status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.ai-status-grid span{padding:8px;border:1px solid var(--line);border-radius:10px;background:#ffffff05}.ai-status-grid b,.ai-status-grid em{display:block;font-size:10px}.ai-status-grid b{text-transform:capitalize;color:var(--muted)}.ai-status-grid em{font-style:normal;color:#f0b48c;margin-top:3px}.ai-status-grid em.on{color:var(--green)}.ai-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.ai-actions button,.ai-plan button{border:1px solid var(--line);border-radius:10px;padding:9px;background:#ffffff08;color:var(--text);font-size:11px}.ai-plan label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.ai-plan textarea{width:100%;box-sizing:border-box;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:9px;background:#090b11;color:var(--text);font:inherit;font-size:12px}.ai-plan button{margin-top:7px}.ai-unavailable{color:var(--muted);font-size:10px;line-height:1.4;margin:12px 0 0}@media(max-width:560px){.ai-status-grid{grid-template-columns:repeat(2,1fr)}.ai-actions button{flex:1 1 45%}}</style>
 </head>
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <button class="icon-button menu-button" type="button" aria-label="Open menu">☰</button>
+      <button class="icon-button menu-button" type="button" aria-label="Abrir menu"><i class="ico ico-menu"></i></button>
       <div class="brand-lockup">
-        <div class="brand-mark" aria-hidden="true"><img src="1789578396977-559ec457.jpg" alt="KALKI"></div>
-        <div><h1>KALKI</h1><p><span class="status-dot"></span> Voice assistant · talk or type</p></div>
+        <div class="brand-mark" aria-hidden="true"><div class="jarvis-core jarvis-core--mini"><span class="jc-b"></span><span class="jc-a"></span><span class="jc-glow"></span><span class="jc-ring"></span></div></div>
+        <div class="brand-text"><h1>Jarvis</h1><p>by Henrique</p></div>
       </div>
-      <button id="clear-btn" class="icon-button" type="button" aria-label="Clear conversation">⌫</button>
+      <button id="clear-btn" class="icon-button" type="button" aria-label="Limpar conversa"><i class="ico ico-trash"></i></button>
     </header>
 
     <main class="assistant-main">
-      <section class="welcome" aria-label="Welcome">
-        <div class="welcome-orb">✦</div>
-        <p class="eyebrow">YOUR AI COMPANION</p>
-        <h2>How can I help<br><em>today?</em></h2>
-        <p class="welcome-copy">Talk with KALKI hands-free, or type a message. Tap the microphone to start or stop voice conversation.</p>
-        <div class="suggestions" aria-label="Suggestions">
-          <button type="button" onclick="document.getElementById('msg').value='Help me plan my day';document.getElementById('msg').focus()">Plan my day <span>→</span></button>
-          <button type="button" onclick="document.getElementById('msg').value='Search the web for ';document.getElementById('msg').focus()">Search the web <span>→</span></button>
-        </div>
-        <section id="everyday-tools" class="everyday-tools" aria-label="KALKI Everyday Tools">
-          <div class="tools-heading"><strong>KALKI Everyday Tools</strong><small>Tap to prepare a command — nothing runs automatically.</small></div>
-          <div class="tool-grid">
-            <button data-tool-command="Tell me the time">🕒 Time</button><button data-tool-command="Tell me a joke">😄 Joke</button><button data-tool-command="Give me motivation">✨ Motivation</button><button data-tool-command="Roll a dice">🎲 Dice</button><button data-tool-command="Flip a coin">🪙 Coin</button><button data-tool-command="Generate a strong password">🔐 Password</button><button data-tool-command="Open YouTube">▶ YouTube</button><button data-tool-command="Open Google">🔎 Google</button>
-          </div>
+      <section class="welcome" aria-label="Início">
+        <div class="jarvis-core" aria-hidden="true"><span class="jc-b"></span><span class="jc-a"></span><span class="jc-glow"></span><span class="jc-ring"></span></div>
+        <p class="hello">Oi, eu sou o Jarvis!</p>
+        <h2>Como posso te<br>ajudar hoje?</h2>
+        <section id="everyday-tools" class="everyday-tools" aria-label="Atalhos">
+          <div class="chip-row"><button type="button" class="chip" data-cmd="que horas são" data-send="1"><span class="chip-ico">🕒</span>Hora</button><button type="button" class="chip" data-cmd="como está o clima" data-send="1"><span class="chip-ico">☀️</span>Clima</button><button type="button" class="chip" data-cmd="timer de " data-send="0"><span class="chip-ico">⏱️</span>Timer</button><button type="button" class="chip" data-cmd="abre o youtube" data-send="1"><span class="chip-ico">▶️</span>YouTube</button><button type="button" class="chip" data-cmd="abre o brawl stars" data-send="1"><span class="chip-ico">🎮</span>Brawl Stars</button><button type="button" class="chip" data-cmd="abre o whatsapp" data-send="1"><span class="chip-ico">💬</span>WhatsApp</button><button type="button" class="chip" data-cmd="me ajuda a planejar meu dia" data-send="1"><span class="chip-ico">📅</span>Plano do dia</button><button type="button" class="chip" data-cmd="como chegar em " data-send="0"><span class="chip-ico">🗺️</span>Rota</button></div>
+          <div class="chip-row"><button type="button" class="chip" data-cmd="pesquisar no google " data-send="0"><span class="chip-ico">🔎</span>Pesquisar</button><button type="button" class="chip" data-cmd="me conta uma piada" data-send="1"><span class="chip-ico">😄</span>Piada</button><button type="button" class="chip" data-cmd="me motiva" data-send="1"><span class="chip-ico">✨</span>Motivação</button><button type="button" class="chip" data-cmd="joga um dado" data-send="1"><span class="chip-ico">🎲</span>Dado</button><button type="button" class="chip" data-cmd="cara ou coroa" data-send="1"><span class="chip-ico">🪙</span>Cara ou coroa</button><button type="button" class="chip" data-cmd="gera uma senha forte" data-send="1"><span class="chip-ico">🔐</span>Senha forte</button><button type="button" class="chip" data-cmd="cotação do dólar hoje" data-send="1"><span class="chip-ico">💵</span>Dólar</button><button type="button" class="chip" data-cmd="preço do bitcoin" data-send="1"><span class="chip-ico">₿</span>Bitcoin</button></div>
         </section>
       </section>
 
       <section id="kalki-share-preview" class="share-preview" hidden aria-label="Shared content preview">
-        <div class="share-preview-head"><strong>SHARED WITH KALKI</strong><button id="share-dismiss" type="button" aria-label="Dismiss shared content">×</button></div>
+        <div class="share-preview-head"><strong>SHARED WITH Jarvis</strong><button id="share-dismiss" type="button" aria-label="Dismiss shared content">×</button></div>
         <p id="share-summary" class="share-summary"></p>
         <div id="share-files" class="share-files"></div>
         <div class="share-actions" role="group" aria-label="Choose a draft action">
@@ -58,13 +55,13 @@
       </section>
       <section id="chat" class="chat" aria-live="polite" aria-label="Conversation"></section>
       <section id="kalki-effects-panel" class="kalki-effects-panel" hidden aria-labelledby="kalki-effects-title">
-        <header class="kalki-effects-panel-head"><div><p class="eyebrow">KALKI · ASSISTANT UI</p><h2 id="kalki-effects-title" tabindex="-1">Visual effects</h2></div><button id="kalki-effects-close" class="kalki-effects-back" type="button">← Back to chat</button></header>
+        <header class="kalki-effects-panel-head"><div><p class="eyebrow">Jarvis · ASSISTANT UI</p><h2 id="kalki-effects-title" tabindex="-1">Visual effects</h2></div><button id="kalki-effects-close" class="kalki-effects-back" type="button">← Back to chat</button></header>
         <p id="kalki-effects-load-error" class="kalki-effects-load-error" role="alert" hidden>The visual effects lab could not be opened. Check your connection, then reopen the panel to try again.</p>
         <p id="kalki-effects-loading" class="kalki-effects-loading" role="status" aria-live="polite" hidden>Loading visual effects…</p>
-        <iframe id="kalki-effects-frame" class="kalki-effects-frame" title="KALKI visual effects lab" loading="lazy" scrolling="no" src="about:blank" data-src="effects/index.html?v=standalone-3" aria-busy="true"></iframe>
+        <iframe id="kalki-effects-frame" class="kalki-effects-frame" title="Jarvis visual effects lab" loading="lazy" scrolling="no" src="about:blank" data-src="effects/index.html?v=standalone-3" aria-busy="true"></iframe>
       </section>
       <section id="creator-agent-panel" class="creator-agent-panel" hidden aria-labelledby="creator-agent-title">
-        <div class="creator-agent-head"><div><p class="eyebrow">KALKI CREATOR AGENT</p><h2 id="creator-agent-title">Short-video studio</h2><p>Prepare a Telugu/Teluglish creator brief in stages. Nothing is rendered, uploaded, or published here.</p></div><span class="creator-safe-badge">EXPLICIT ONLY</span></div>
+        <div class="creator-agent-head"><div><p class="eyebrow">Jarvis CREATOR AGENT</p><h2 id="creator-agent-title">Short-video studio</h2><p>Prepare a Telugu/Teluglish creator brief in stages. Nothing is rendered, uploaded, or published here.</p></div><span class="creator-safe-badge">EXPLICIT ONLY</span></div>
         <div class="creator-stagebar" role="list" aria-label="Creator workflow stages"><span class="is-active" data-creator-stage="brief">1 Brief</span><span data-creator-stage="script">2 Script</span><span data-creator-stage="assets">3 Assets</span><span data-creator-stage="edit">4 Edit plan</span><span data-creator-stage="preview">5 Preview</span><span data-creator-stage="export">6 Export</span></div>
         <form id="creator-agent-form" class="creator-form">
           <label>Topic or keyword<input id="creator-topic" required placeholder="e.g. AI tools for Telugu creators"></label>
@@ -76,7 +73,7 @@
         <section id="creator-output" class="creator-output" hidden aria-live="polite"><div class="creator-output-head"><strong id="creator-output-title">Creator plan</strong><span id="creator-output-state">BRIEF READY</span></div><div id="creator-cards" class="creator-cards"></div><div class="creator-preview"><div><strong>Workflow preview</strong><p id="creator-workflow"></p></div><div class="creator-boundary">No video rendering worker or provider is configured. Asset search terms are planning-only; use original, licensed, or permissioned footage/music.</div></div><div class="creator-approval"><label><input id="creator-approval" type="checkbox"> I explicitly approve exporting this planning package (no upload or publish).</label><button id="creator-export" type="button" disabled>Download plan placeholder</button><button id="creator-reset" type="button" class="creator-secondary">Start over</button></div></section>
       </section>
       <section id="social-agent-panel" class="social-agent-panel" hidden aria-labelledby="social-agent-title">
-        <header class="social-head"><div><p class="eyebrow">KALKI · AGENTS</p><h2 id="social-agent-title">Social Automation Agent</h2><p>Build and test Instagram automation rules privately. This workspace stores drafts and simulation records in this browser only.</p></div><span id="social-agent-connection-state" class="social-pending">INSTAGRAM · PENDING</span></header>
+        <header class="social-head"><div><p class="eyebrow">Jarvis · AGENTS</p><h2 id="social-agent-title">Social Automation Agent</h2><p>Build and test Instagram automation rules privately. This workspace stores drafts and simulation records in this browser only.</p></div><span id="social-agent-connection-state" class="social-pending">INSTAGRAM · PENDING</span></header>
         <p class="social-boundary"><strong>Safe preview mode:</strong> no Meta OAuth is configured, and this agent has no Instagram API, webhook, or send capability. “Start” enables only the local simulator. Every DM remains a draft; confirming approval records consent locally and <strong>never sends or publishes</strong>.</p>
         <div id="social-agent-metrics" class="social-metrics" aria-label="Local preview metrics"></div>
         <section class="social-card" aria-labelledby="social-rule-builder-title"><h3 id="social-rule-builder-title">1 · Automation builder</h3><p>Build the two-step flow: a comment gets one private CTA asking the person to follow and DM the agreed keyword; only that inbound DM can unlock the profile check. Rules are saved paused. A non-empty username allowlist and explicit approval are always required.</p>
@@ -100,39 +97,40 @@
     </main>
 
     <div class="composer-wrap">
-      <div class="composer" role="group" aria-label="Message composer">
-        <button id="attach-btn" class="composer-icon" type="button" aria-label="Attach a file" aria-expanded="false">＋</button>
+      <div id="voice-strip" class="voice-strip" hidden><canvas id="voice-wave" width="720" height="140"></canvas><div id="voice-time" class="voice-time">00:00</div></div>
+      <div class="composer" role="group" aria-label="Mensagem">
+        <button id="attach-btn" class="composer-icon" type="button" aria-label="Anexar arquivo" aria-expanded="false"><i class="ico ico-plus"></i></button>
         <input id="img-input" type="file" accept="image/*,.pdf,.txt,.doc,.docx" hidden>
-        <input id="msg" type="text" placeholder="Talk or message KALKI..." autocomplete="off" enterkeyhint="send">
-        <button id="mic-btn" class="composer-icon voice-conversation-toggle" type="button" aria-label="Start voice conversation" title="Start voice conversation" aria-pressed="false">🎙</button>
-        <button id="send" class="send-button" type="button" aria-label="Send message">↑</button>
-      <div id="attachment-menu" class="attachment-menu" hidden role="menu"><button id="cam-btn" type="button" role="menuitem">📷 Take or choose an image</button><button id="file-btn" type="button" role="menuitem">📎 Choose a file</button></div>
+        <input id="msg" type="text" placeholder="Mensagem..." autocomplete="off" enterkeyhint="send">
+        <button id="mic-btn" class="composer-icon voice-conversation-toggle" type="button" aria-label="Conversar por voz" title="Conversar por voz" aria-pressed="false">🎙</button>
+        <button id="send" class="send-button" type="button" aria-label="Enviar mensagem"><i class="ico ico-send"></i></button>
+      <div id="attachment-menu" class="attachment-menu" hidden role="menu"><button id="cam-btn" type="button" role="menuitem">📷 Foto ou imagem</button><button id="file-btn" type="button" role="menuitem">📎 Escolher arquivo</button></div>
       </div>
-      <p class="safe-note"><span>✦</span> KALKI only takes action when you explicitly ask.</p>
-      <p id="voice-mode-status" class="voice-mode-status" role="status" aria-live="polite">Tap 🎙 to start a voice conversation. Tap again to stop.</p>
+      
+      <p id="voice-mode-status" class="voice-mode-status" role="status" aria-live="polite">Toque no microfone para conversar por voz.</p>
     </div>
   </div>
 
-  <aside class="side-sheet" aria-label="Navigation">
-    <button class="sheet-close" type="button" aria-label="Close menu">×</button>
-    <p class="eyebrow">KALKI</p><h2>Assistant</h2>
-    <button class="sheet-link" type="button">＋ New conversation</button>
+  <aside class="side-sheet" aria-label="Menu">
+    <button class="sheet-close" type="button" aria-label="Fechar menu">×</button>
+    <p class="eyebrow">Jarvis</p><h2>Assistente</h2>
+    <button class="sheet-link" type="button">＋ Nova conversa</button>
     <a class="sheet-link" href="connectors.html">◇ Connectors</a>
-    <a class="sheet-link" href="../" target="_blank" rel="noopener noreferrer" aria-label="Open the KALKI product website in a new tab">ⓘ KALKI product site ↗</a>
-    <a class="sheet-link" href="#kalki-effects-panel" id="kalki-effects-link">✧ KALKI Visual Effects</a>
-    <a class="sheet-link" href="#creator-agent-panel" id="creator-agent-link">✦ Creator Agent</a><a class="sheet-link" href="#social-agent-panel" id="social-agent-link">◎ Social Automation Agent</a><a class="sheet-link" href="#everyday-tools" id="tools-menu-link">⌁ Tools</a><button id="settings-toggle" class="sheet-link" type="button" aria-expanded="false">⚙ Settings</button>
-    <section id="voice-settings" class="voice-settings" hidden aria-label="Settings">
+    <a class="sheet-link" href="../" target="_blank" rel="noopener noreferrer" aria-label="Open the Jarvis product website in a new tab">ⓘ Jarvis product site ↗</a>
+    <a class="sheet-link" href="#kalki-effects-panel" id="kalki-effects-link">✧ Jarvis Visual Effects</a>
+    <a class="sheet-link" href="#creator-agent-panel" id="creator-agent-link">✦ Creator Agent</a><a class="sheet-link" href="#social-agent-panel" id="social-agent-link">◎ Social Automation Agent</a><a class="sheet-link" href="#everyday-tools" id="tools-menu-link">⌁ Tools</a><button id="settings-toggle" class="sheet-link" type="button" aria-expanded="false">⚙ Configurações</button>
+    <section id="voice-settings" class="voice-settings" hidden aria-label="Configurações">
       <section class="voice-output-settings" aria-labelledby="tts-settings-title">
-        <div class="voice-setting-heading"><strong id="tts-settings-title">Voice conversation</strong><small>Choose a consistent voice and how KALKI listens.</small></div>
-        <label class="api-key-label" for="tts-voice-select">KALKI speaking voice</label>
-        <select id="tts-voice-select" class="voice-select" aria-describedby="tts-voice-help"><option value="">Loading voices from this device…</option></select>
-        <p id="tts-voice-help" class="voice-setting-status">The chosen browser voice stays on this device. Voice availability depends on your browser.</p>
-        <label class="api-key-label" for="voice-input-language">Listening language</label>
-        <select id="voice-input-language" class="voice-select"><option value="en-IN">English (India)</option><option value="te-IN">Telugu (India)</option></select>
-        <p class="voice-setting-status">Microphone listens only while voice mode is on. Browser speech recognition may use the browser’s own speech service.</p>
-        <label class="kalki-toggle" for="tts-auto-read"><input id="tts-auto-read" type="checkbox"><span>Automatically read KALKI replies aloud in text chat</span></label>
-        <button id="tts-stop-button" class="voice-setting-button" type="button">Stop speaking</button>
-        <p id="tts-status" class="voice-setting-status" role="status" aria-live="polite">Use the speaker button on a reply, or enable automatic reading.</p>
+        <div class="voice-setting-heading"><strong id="tts-settings-title">Conversa por voz</strong><small>Escolha a voz do Jarvis e o idioma que ele ouve.</small></div>
+        <label class="api-key-label" for="tts-voice-select">Voz do Jarvis</label>
+        <select id="tts-voice-select" class="voice-select" aria-describedby="tts-voice-help"><option value="">Carregando vozes do aparelho…</option></select>
+        <p id="tts-voice-help" class="voice-setting-status">A voz escolhida fica só neste aparelho.</p>
+        <label class="api-key-label" for="voice-input-language">Idioma que o Jarvis ouve</label>
+        <select id="voice-input-language" class="voice-select"><option value="pt-BR">Português (Brasil)</option><option value="en-IN">English (India)</option><option value="te-IN">Telugu (India)</option></select>
+        <p class="voice-setting-status">O microfone só ouve enquanto a conversa por voz está ligada.</p>
+        <label class="kalki-toggle" for="tts-auto-read"><input id="tts-auto-read" type="checkbox"><span>Ler as respostas em voz alta no chat de texto</span></label>
+        <button id="tts-stop-button" class="voice-setting-button" type="button">Parar de falar</button>
+        <p id="tts-status" class="voice-setting-status" role="status" aria-live="polite">Toque em “Ouvir” numa resposta ou ligue a leitura automática.</p>
       </section>
       <section class="desktop-agent-settings" aria-labelledby="desktop-agent-title">
         <div class="voice-setting-heading"><strong id="desktop-agent-title">Desktop companion</strong><small>Connect a local agent to open approved apps on this computer.</small></div>
@@ -144,22 +142,32 @@
         <a class="api-key-link" href="../desktop-agent/README.md" target="_blank" rel="noopener noreferrer">Desktop agent setup and safety details ↗</a>
       </section>
       <section id="gemini-api-settings" class="api-key-settings" aria-labelledby="gemini-key-title">
-        <div class="api-key-heading"><strong id="gemini-key-title">Gemini API key</strong><small>Required for AI chat replies</small></div>
-        <label class="api-key-label" for="gemini-api-key">Google AI Studio key</label>
-        <input id="gemini-api-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" aria-describedby="gemini-key-privacy gemini-key-status" placeholder="Paste your Gemini API key">
-        <p id="gemini-key-privacy" class="api-key-help">Saved only in this browser or device. When you ask KALKI for an AI reply, the key is sent directly from this page to Google’s Gemini API over HTTPS. It is not stored on KALKI’s server. Anyone with access to this browser profile may be able to access browser-local data.</p>
-        <p id="gemini-key-status" class="api-key-status" role="status" aria-live="polite">No key saved on this device.</p>
-        <div class="api-key-actions"><button id="save-api-key" type="button" class="api-key-save">Save key on this device</button><button id="clear-api-key" type="button" class="api-key-clear">Clear saved key</button></div>
-        <a class="api-key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get a Gemini API key from Google AI Studio ↗</a>
+        <div class="api-key-heading"><strong id="gemini-key-title">Chave do Gemini</strong><small>Necessária para o Jarvis responder</small></div>
+        <label class="api-key-label" for="gemini-api-key">Chave do Google AI Studio</label>
+        <input id="gemini-api-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" aria-describedby="gemini-key-privacy gemini-key-status" placeholder="Cole sua chave do Gemini">
+        <p id="gemini-key-privacy" class="api-key-help">A chave fica salva só neste celular e é enviada direto para o Google (Gemini) quando você conversa com o Jarvis.</p>
+        <p id="gemini-key-status" class="api-key-status" role="status" aria-live="polite">Nenhuma chave salva neste celular.</p>
+        <div class="api-key-actions"><button id="save-api-key" type="button" class="api-key-save">Salvar chave</button><button id="clear-api-key" type="button" class="api-key-clear">Apagar chave</button></div>
+        <a class="api-key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Pegar uma chave grátis no Google AI Studio ↗</a>
+      </section>
+      <section id="picovoice-settings" class="api-key-settings" aria-labelledby="picovoice-key-title">
+        <div class="api-key-heading"><strong id="picovoice-key-title">Wake word offline (Picovoice)</strong><small>Opcional · “Ei Jarvis” sem internet</small></div>
+        <label class="api-key-label" for="picovoice-access-key">AccessKey do Picovoice Console</label>
+        <input id="picovoice-access-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" aria-describedby="picovoice-key-status" placeholder="Cole sua AccessKey">
+        <p id="picovoice-key-status" class="api-key-status" role="status" aria-live="polite">Nenhuma AccessKey salva.</p>
+        <div class="api-key-actions"><button id="save-picovoice-key" type="button" class="api-key-save">Salvar chave</button><button id="clear-picovoice-key" type="button" class="api-key-clear">Apagar chave</button></div>
+        <a class="api-key-link" href="https://console.picovoice.ai/" target="_blank" rel="noopener noreferrer">Pegar uma AccessKey grátis ↗</a>
       </section>
     </section>
-    <a class="sheet-link" href="admin.html">▣ Admin dashboard</a>
   </aside>
   <div class="sheet-backdrop"></div>
 
   <script src="script.js?v=voice-conversation-1"></script>
   <script src="advanced-intelligence.js"></script>
+  <script src="picovoice-key.js"></script>
   <script src="social-agent.js?v=local-preview-1"></script>
+  <script src="jarvis-core.js?v=1"></script>
+  <script src="jarvis-ui.js?v=1"></script>
   <script>
     const kalkiEffectsPanel = document.getElementById('kalki-effects-panel');
     const kalkiEffectsFrame = document.getElementById('kalki-effects-frame');
@@ -286,7 +294,7 @@
     document.getElementById('tools-menu-link')?.addEventListener('click', () => toggleMenu(false));
     creatorForm?.addEventListener('submit', (event) => { event.preventDefault(); const topic=document.getElementById('creator-topic').value.trim(); if(!topic)return; const lang=document.getElementById('creator-language').value, length=document.getElementById('creator-length').value, style=document.getElementById('creator-style').value, audience=document.getElementById('creator-audience').value||'Telugu viewers'; const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c])); const cards=[['Hook + script plan',`${lang} hook: “${esc(topic)} గురించి 3 quick points — చివరి tip miss అవ్వకండి.”\n\nBeat 1 (0–3s): Curiosity hook\nBeat 2 (3–${length==='30 seconds'?'20':'35'}s): Explain one useful idea with a clear example\nBeat 3: Recap + soft CTA for ${esc(audience)}`],['Metadata',`Title: ${esc(topic)} — Telugu creator short\nDescription: A concise ${esc(lang)} explainer for ${esc(audience)}. Verify every claim before recording.\nTags: ${esc(topic)}, Telugu AI, creator tips, Shorts, ${esc(style)}`],['Assets + voice',`Footage search keywords: ${esc(topic)}, creator desk, abstract technology, phone screen (use only original/licensed/permissioned media).\nVoiceover: ${esc(lang)}, warm and energetic, ${length}.\nSubtitles: burn-in-safe Telugu/Teluglish captions; Music: royalty-free or original only.`],['Thumbnail prompt',`Vertical thumbnail concept: cinematic ${esc(style)} creator setup, bold Telugu headline about “${esc(topic)}”, high contrast, clean subject, no logos or copyrighted characters, 9:16-safe composition.`]]; document.getElementById('creator-output-title').textContent=`${topic} · ${length}`; document.getElementById('creator-cards').replaceChildren(...cards.map(([t,b])=>{const d=document.createElement('article');d.className='creator-card';d.innerHTML=`<h3>${t}</h3><p>${b.replace(/\n/g,'<br>')}</p>`;return d;})); document.getElementById('creator-workflow').textContent=`Brief → ${lang} script + hook → approved/licensed assets → ${esc(style)} edit plan → review-only preview → explicit export approval. Upload/publish remains unavailable.`; creatorOutput.hidden=false; creatorApproval.checked=false; creatorExport.disabled=true; creatorPanel.querySelectorAll('[data-creator-stage]').forEach((x,i)=>x.classList.toggle('is-active',i===5)); });
     creatorApproval?.addEventListener('change',()=>{creatorExport.disabled=!creatorApproval.checked;});
-    creatorExport?.addEventListener('click',()=>{if(!creatorApproval.checked)return; const blob=new Blob([JSON.stringify({type:'KALKI Creator Agent planning package',topic:document.getElementById('creator-topic').value,generatedAt:new Date().toISOString(),status:'planning-only',upload:false,publish:false},null,2)],{type:'application/json'}); const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kalki-creator-plan.json';a.click();URL.revokeObjectURL(a.href);});
+    creatorExport?.addEventListener('click',()=>{if(!creatorApproval.checked)return; const blob=new Blob([JSON.stringify({type:'Jarvis Creator Agent planning package',topic:document.getElementById('creator-topic').value,generatedAt:new Date().toISOString(),status:'planning-only',upload:false,publish:false},null,2)],{type:'application/json'}); const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kalki-creator-plan.json';a.click();URL.revokeObjectURL(a.href);});
     document.getElementById('creator-reset')?.addEventListener('click',()=>{creatorOutput.hidden=true; creatorForm.reset(); creatorPanel.querySelectorAll('[data-creator-stage]').forEach((x,i)=>x.classList.toggle('is-active',i===0));});
 
     const toolsSection = document.getElementById('everyday-tools');

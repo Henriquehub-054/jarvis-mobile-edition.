@@ -1,0 +1,6 @@
+Coloque aqui os 2 arquivos do Picovoice Console (nomes exatos):
+
+  ei-jarvis_android.ppn        (wake word "Ei Jarvis", plataforma Android)
+  porcupine_params_pt.pv       (modelo de idioma Português, só se a frase foi treinada em PT)
+
+Sem o .ppn ou sem a AccessKey salva no app, o Jarvis usa o modo antigo (reconhecedor de voz do Android).

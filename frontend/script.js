@@ -49,15 +49,18 @@ document.addEventListener("DOMContentLoaded", () => {
     let recognitionStarting = false;
     let voiceRestartTimer = null;
     const API_KEY_STORAGE = "jarvis_api_key";
-    const BACKEND_HEALTH_URL = "https://jarvis-mobile-edition-alpha.vercel.app/api/health";
-    const BACKEND_COMMAND_URL = "https://jarvis-mobile-edition-alpha.vercel.app/api/command";
-    const INTERACTION_URL = "https://jarvis-mobile-edition-alpha.vercel.app/api/interaction/analyze";
+    const BACKEND_BASE_URL = ""; // coloque aqui a URL do SEU backend (opcional). Vazio = tudo local, nada sai pro servidor de terceiros.
+    const BACKEND_HEALTH_URL = BACKEND_BASE_URL ? BACKEND_BASE_URL + "/api/health" : "";
+    const BACKEND_COMMAND_URL = BACKEND_BASE_URL ? BACKEND_BASE_URL + "/api/command" : "";
+    const INTERACTION_URL = BACKEND_BASE_URL ? BACKEND_BASE_URL + "/api/interaction/analyze" : "";
     function conversationPreferences() { try { return Object.assign({}, JSON.parse(localStorage.getItem("kalki.preferences") || "{}"), JSON.parse(localStorage.getItem("kalki.conversation") || "{}")); } catch (_) { return {}; } }
     async function analyzeInteraction(text) {
+        if (!INTERACTION_URL) return null;
         try { const prefs = conversationPreferences(); const r = await fetch(INTERACTION_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text, messages:readMemory().slice(-12), profile:{displayName:prefs.name||"", language:prefs.language||"auto", responseStyle:prefs.style||"short"}, preferences:{askFollowUps:prefs.followUps !== false}})}); return r.ok ? await r.json() : null; } catch (_) { return null; }
     }
 
     async function sendBackendCommand(text) {
+        if (!BACKEND_COMMAND_URL) throw new Error("Backend não configurado.");
         const response = await fetch(BACKEND_COMMAND_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -71,6 +74,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function checkBackendStatus() {
+        if (!BACKEND_HEALTH_URL) return;
         try {
             await fetch(BACKEND_HEALTH_URL, { cache: "no-store" });
         } catch (_) {
@@ -116,7 +120,7 @@ document.addEventListener("DOMContentLoaded", () => {
         message.className = type === "user" ? "msg user" : "msg";
 
         const senderElement = document.createElement("strong");
-        const displaySender = sender === "J.A.R.V.I.S" ? "KALKI" : sender;
+        const displaySender = sender === "J.A.R.V.I.S" ? "Jarvis" : sender;
         senderElement.textContent = `${displaySender}: `;
 
         message.appendChild(senderElement);
@@ -127,7 +131,7 @@ document.addEventListener("DOMContentLoaded", () => {
             speakButton = document.createElement("button");
             speakButton.type = "button";
             speakButton.className = "speak-button";
-            speakButton.textContent = "🔊 Read aloud";
+            speakButton.textContent = "🔊 Ouvir";
             speakButton.setAttribute("aria-label", `Read ${displaySender}'s reply aloud`);
             speakButton.setAttribute("aria-pressed", "false");
             speakButton.addEventListener("click", () => {
@@ -155,12 +159,31 @@ document.addEventListener("DOMContentLoaded", () => {
         ]);
         memory.forEach((item) => {
             if (transientStatus.has(String(item.text || "").trim())) return;
-            const sender = item.sender === "J.A.R.V.I.S" ? "KALKI" : item.sender;
-            showMessage(sender || "KALKI", item.text || "", item.type || "ai", false);
+            const sender = item.sender === "J.A.R.V.I.S" ? "Jarvis" : item.sender;
+            showMessage(sender || "Jarvis", item.text || "", item.type || "ai", false);
         });
     }
 
+    function nativeKeyStore() {
+        try { const n = window.JarvisNative; return n && n.hasSecureStore && n.hasSecureStore() ? n : null; }
+        catch (_) { return null; }
+    }
+
     function getApiKey() {
+        const native = nativeKeyStore();
+        if (native) {
+            try {
+                let key = (native.getApiKey() || "").trim();
+                if (!key) { // migra uma chave antiga que estava em texto puro no localStorage
+                    const legacy = (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+                    if (legacy) {
+                        key = legacy;
+                        if (native.saveApiKey(legacy)) localStorage.removeItem(API_KEY_STORAGE);
+                    }
+                }
+                return key;
+            } catch (_) { return ""; }
+        }
         try { return (localStorage.getItem(API_KEY_STORAGE) || "").trim(); }
         catch (_) { return ""; }
     }
@@ -176,35 +199,41 @@ document.addEventListener("DOMContentLoaded", () => {
         if (apiKeyInput) apiKeyInput.value = ""; // Never place a saved secret back into the visible field.
         setApiKeyStatus(getApiKey()
             ? "Key saved locally · not verified with Google."
-            : "No key saved on this device.", getApiKey() ? "saved" : "");
+            : "Nenhuma chave salva neste celular.", getApiKey() ? "saved" : "");
     }
 
     function saveApiKey() {
         const value = apiKeyInput?.value.trim() || "";
         if (!value) {
-            setApiKeyStatus("Enter your Gemini API key first. Nothing was saved.", "error");
+            setApiKeyStatus("Cole primeiro a sua chave do Gemini. Nada foi salvo.", "error");
             apiKeyInput?.focus();
             return;
         }
         // Shape check only. This neither contacts Google nor authenticates the key.
         const plausibleGeminiKey = /^(?:AIza[A-Za-z0-9_-]{20,96}|AQ\.[A-Za-z0-9_-]{20,96})$/.test(value);
         if (!plausibleGeminiKey) {
-            setApiKeyStatus("Use a standard AIza… key or an AI Studio authorization key starting AQ. This local format check does not verify the key with Google. Nothing was saved.", "error");
+            setApiKeyStatus("Use uma chave que começa com AIza… (Google AI Studio). Nada foi salvo.", "error");
             apiKeyInput?.focus();
             return;
         }
         try {
-            localStorage.setItem(API_KEY_STORAGE, value);
+            const native = nativeKeyStore();
+            if (native) {
+                if (!native.saveApiKey(value)) throw new Error("keystore");
+                localStorage.removeItem(API_KEY_STORAGE);
+            } else {
+                localStorage.setItem(API_KEY_STORAGE, value);
+            }
             if (apiKeyInput) apiKeyInput.value = "";
             setApiKeyStatus("Key saved locally · format looks plausible only; Google has not verified it.", "saved");
         } catch (_) {
-            setApiKeyStatus("Could not save in this browser. Check device storage settings and try again.", "error");
+            setApiKeyStatus("Não consegui salvar. Confira o armazenamento do celular e tente de novo.", "error");
         }
     }
 
     function clearApiKey() {
-        try { localStorage.removeItem(API_KEY_STORAGE); }
-        catch (_) { setApiKeyStatus("Could not clear browser-local storage.", "error"); return; }
+        try { const n = nativeKeyStore(); if (n) n.clearApiKey(); localStorage.removeItem(API_KEY_STORAGE); }
+        catch (_) { setApiKeyStatus("Não consegui apagar a chave.", "error"); return; }
         if (apiKeyInput) apiKeyInput.value = "";
         setApiKeyStatus("Saved key cleared from this browser/device.");
     }
@@ -213,7 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (voiceSettings) voiceSettings.hidden = false;
         if (settingsToggle) settingsToggle.setAttribute("aria-expanded", "true");
         document.body.classList.add("menu-open");
-        setApiKeyStatus("A Gemini API key is required for AI chat replies. Add it here to continue.", "error");
+        setApiKeyStatus("Para o Jarvis conversar, cole sua chave do Gemini aqui.", "error");
         window.setTimeout(() => {
             apiKeySettings?.scrollIntoView({ behavior: "smooth", block: "center" });
             apiKeyInput?.focus({ preventScroll: true });
@@ -253,7 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     body: JSON.stringify({
                         systemInstruction: {
                             parts: [{
-                                text: `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. Acknowledge statements, show empathy for emotions, ask at most one relevant follow-up when useful, clarify incomplete requests, and offer one sensible next step. Use Telugu/Teluglish naturally when the user does. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background. ${interaction?.guidance?.tone || "Match the user’s language naturally."} ${interaction?.guidance?.style === "detailed" ? "Give a helpful explanation." : "Prefer concise, human replies."} Recent-context available: ${Boolean(interaction?.signals?.continuityAvailable)}.`
+                                text: `You are Jarvis (by Henrique), a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. Acknowledge statements, show empathy for emotions, ask at most one relevant follow-up when useful, clarify incomplete requests, and offer one sensible next step. Always answer in Brazilian Portuguese unless the user speaks another language (Telugu/English also fine if they use it). Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background. ${interaction?.guidance?.tone || "Match the user’s language naturally."} ${interaction?.guidance?.style === "detailed" ? "Give a helpful explanation." : "Prefer concise, human replies."} Recent-context available: ${Boolean(interaction?.signals?.continuityAvailable)}.`
                             }]
                         },
                         contents
@@ -290,7 +319,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function resetSpeakButton() {
         if (activeSpeakButton?.isConnected) {
-            activeSpeakButton.textContent = "🔊 Read aloud";
+            activeSpeakButton.textContent = "🔊 Ouvir";
             activeSpeakButton.setAttribute("aria-pressed", "false");
         }
         activeSpeakButton = null;
@@ -324,13 +353,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 const codePoint = character.codePointAt(0) || 0;
                 return codePoint >= 0x0C00 && codePoint <= 0x0C7F;
             });
-            utterance.lang = hasTeluguScript ? "te-IN" : "en-IN";
+            utterance.lang = hasTeluguScript ? "te-IN" : (voiceInputLanguage?.value || "pt-BR");
         }
         utterance.rate = 0.96;
         activeUtterance = utterance;
         activeSpeakButton = button;
         if (button) {
-            button.textContent = "⏹ Stop";
+            button.textContent = "⏹ Parar";
             button.setAttribute("aria-pressed", "true");
         }
         utterance.onend = () => {
@@ -414,7 +443,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function openWhatsApp() {
         // Non-HTTP scheme is handled by the Android wrapper and cannot send a message.
         const whatsappUrl = "whatsapp://send";
-        showMessage("J.A.R.V.I.S", "Opening WhatsApp. No message was sent.", "ai");
+        showMessage("J.A.R.V.I.S", "Abrindo o WhatsApp. Nenhuma mensagem foi enviada.", "ai");
         window.location.href = whatsappUrl;
     }
     function handleLocalCommand(text) {
@@ -449,7 +478,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         if (!window.isSecureContext) {
-            setDesktopAgentStatus("Open KALKI over HTTPS on the same computer as the agent.", "error");
+            setDesktopAgentStatus("Open Jarvis over HTTPS on the same computer as the agent.", "error");
             return;
         }
         setDesktopAgentStatus("Connecting to the local desktop agent…");
@@ -524,7 +553,7 @@ document.addEventListener("DOMContentLoaded", () => {
         card.className = "msg desktop-action-card";
         card.dataset.desktopState = "pending";
         const title = document.createElement("strong");
-        title.textContent = "KALKI desktop action";
+        title.textContent = "Jarvis desktop action";
         const copy = document.createElement("p");
         copy.textContent = `Open ${action.label} on the paired computer?`;
         const status = document.createElement("p");
@@ -569,6 +598,253 @@ document.addEventListener("DOMContentLoaded", () => {
         chatBox.scrollTop = chatBox.scrollHeight;
     }
 
+    // ===== PT-TOOLS-BEGIN: ferramentas do Jarvis em português (rodam no celular, sem servidor) =====
+    const ptFold = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+        .replace(/[?!;,]+/g, " ").replace(/\.+$/g, "").replace(/\s+/g, " ").trim();
+    const PT_NUM_WORDS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60 };
+    const PT_JOKES = [
+        "O que o pato disse pra pata? Vem Quá!",
+        "Por que o computador foi ao médico? Porque estava com um vírus.",
+        "Por que o livro de matemática ficou triste? Porque tinha muitos problemas.",
+        "O que a impressora falou pra outra? Essa folha é sua ou é impressão minha?",
+        "Por que o jacaré tirou o filho da escola? Porque ele réptil de ano.",
+        "Qual é o animal mais antigo? A zebra, porque é em preto e branco.",
+        "O que o zero disse pro oito? Que cinto bonito!",
+        "Qual é o cúmulo da paciência? Esperar o Wi-Fi do vizinho conectar."
+    ];
+    const PT_QUOTES = [
+        "Pequenos passos todos os dias viram grandes resultados.",
+        "Seu eu do futuro vai agradecer por você ter começado hoje.",
+        "Não precisa ser perfeito, precisa ser feito.",
+        "A disciplina leva você aonde a motivação não alcança.",
+        "Cair faz parte. Levantar é o que conta.",
+        "Um dia ruim não apaga o caminho que você já andou.",
+        "Foco no próximo passo, não na escada inteira.",
+        "Quem começa mal-feito já está na frente de quem nunca começou."
+    ];
+    const PT_WMO = { 0: "céu limpo", 1: "quase limpo", 2: "parcialmente nublado", 3: "nublado", 45: "neblina", 48: "neblina com geada", 51: "garoa fraca", 53: "garoa", 55: "garoa forte", 61: "chuva fraca", 63: "chuva", 65: "chuva forte", 71: "neve fraca", 73: "neve", 75: "neve forte", 80: "pancadas de chuva fracas", 81: "pancadas de chuva", 82: "pancadas de chuva fortes", 95: "trovoadas", 96: "trovoadas com granizo", 99: "trovoadas com granizo forte" };
+    const PT_CITY_KEY = "mangos.city";
+
+    function ptNumber(token) {
+        if (!token) return NaN;
+        const t = String(token).replace(",", ".");
+        if (/^\d+(\.\d+)?$/.test(t)) return Number(t);
+        return PT_NUM_WORDS[t] ?? NaN;
+    }
+    function ptDurationSeconds(f) {
+        if (/\bmeia hora\b/.test(f)) return 1800;
+        const m = f.match(/(\d+(?:[.,]\d+)?|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta)\s+(segundos?|minutos?|horas?)\b/);
+        if (!m) return 0;
+        const n = ptNumber(m[1]);
+        if (!(n > 0)) return 0;
+        return Math.round(n * (m[2].startsWith("hora") ? 3600 : m[2].startsWith("min") ? 60 : 1));
+    }
+    function ptDurationText(s) {
+        if (s < 60) return s + (s === 1 ? " segundo" : " segundos");
+        if (s < 3600) { const m = Math.round(s / 60); return m + (m === 1 ? " minuto" : " minutos"); }
+        const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+        return h + (h === 1 ? " hora" : " horas") + (m ? " e " + m + " min" : "");
+    }
+    function ptClock(f) {
+        const m = f.match(/\b(\d{1,2}):(\d{2})\b/) || f.match(/\b(\d{1,2})\s*h(?:oras?)?(?:\s*(\d{2}))?\b/) || f.match(/\bas\s+(\d{1,2})(?:\s+e\s+(\d{2}))?\b/);
+        if (!m) return null;
+        let h = Number(m[1]);
+        const mi = Number(m[2] || 0);
+        if (/\b(tarde|noite)\b/.test(f) && h < 12) h += 12;
+        if (h > 23 || mi > 59) return null;
+        return [h, mi];
+    }
+    function ptNative(name, ...args) {
+        try {
+            const bridge = window.JarvisNative;
+            if (bridge && typeof bridge[name] === "function") return bridge[name](...args);
+        } catch (_) { /* Bridge unavailable. */ }
+        return undefined;
+    }
+    function ptOpenLink(url) {
+        if (!/^https:\/\//i.test(url)) return false;
+        if (ptNative("openUrl", url) !== undefined) return true;
+        try { window.open(url, "_blank", "noopener"); return true; } catch (_) { return false; }
+    }
+    function ptOpenApp(key) {
+        if (key === "whatsapp") { ptNative("openWhatsApp"); return; }
+        if (key === "camera") { ptNative("openCamera"); return; }
+        if (key === "settings") { try { window.JarvisAdvanced?.launchSafeIntent("open_settings"); } catch (_) { /* ignore */ } return; }
+        if (ptNative("openApp", key) !== undefined) return;
+        const web = { youtube: "https://www.youtube.com/", instagram: "https://www.instagram.com/", spotify: "https://open.spotify.com/", maps: "https://www.google.com/maps", chrome: "https://www.google.com/" };
+        if (web[key]) ptOpenLink(web[key]);
+    }
+    async function ptFetchJson(url) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 9000);
+        try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            return await response.json();
+        } finally { clearTimeout(timer); }
+    }
+    const ptBRL = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const ptPick = (list) => list[Math.floor(Math.random() * list.length)];
+
+    async function runPtTool(raw) {
+        const f = ptFold(raw);
+        if (!f) return null;
+
+        // Timer / lembrete / alarme
+        const dur = ptDurationSeconds(f);
+        if (dur > 0 && /\b(timer|temporizador|cronometro|alarme|avis\w*|lembr\w*|daqui a|despert\w*|acord\w*)/.test(f)) {
+            const ok = ptNative("setTimer", dur, "Jarvis");
+            if (ok === false) return { message: "Não achei um app de relógio no celular para criar o timer." };
+            if (ok === undefined) {
+                window.setTimeout(() => {
+                    const text = "⏰ Tempo acabou! (" + ptDurationText(dur) + ")";
+                    showMessage("Jarvis", text, "ai");
+                    if (!ttsAutoRead?.checked && !voiceConversationActive) speak(text);
+                }, dur * 1000);
+                return { message: "Pronto, aviso você em " + ptDurationText(dur) + ". Deixe o Jarvis aberto para eu avisar." };
+            }
+            return { message: "Timer de " + ptDurationText(dur) + " criado no relógio do celular." };
+        }
+        if (/\b(alarme|despert\w*|acord\w*)/.test(f) && !dur) {
+            const clock = ptClock(f);
+            if (clock) {
+                const ok = ptNative("setAlarm", clock[0], clock[1], "Jarvis");
+                const hh = String(clock[0]).padStart(2, "0") + ":" + String(clock[1]).padStart(2, "0");
+                if (ok === undefined || ok === false) return { message: "Não consegui criar o alarme automaticamente. Abra o app de Relógio e crie um alarme para " + hh + "." };
+                return { message: "Alarme criado para " + hh + "." };
+            }
+        }
+
+        // Hora e data
+        if (/\bque horas (sao|e)\b|\bhoras agora\b|\bhora certa\b|\b(diz|diga|fala|fale) (a )?hora\b/.test(f)) {
+            return { message: "Agora são " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + "." };
+        }
+        if (/\bque dia (e|eh) hoje\b|\bdata de hoje\b|\bqual (e )?a data\b|\bdia da semana\b/.test(f)) {
+            return { message: "Hoje é " + new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + "." };
+        }
+
+        // Moeda, dado, piada, frase, senha
+        if (/\bcara ou coroa\b|\b(jog\w+|gira\w*|lanca\w*) (uma )?moeda\b/.test(f)) {
+            return { message: Math.random() < 0.5 ? "Deu cara!" : "Deu coroa!" };
+        }
+        if (/\b(jog\w+|rol\w+|lanca\w*) (um |o )?dado\b/.test(f)) {
+            const sides = Math.min(1000, Math.max(2, Number((f.match(/dado de (\d+)/) || [])[1]) || 6));
+            return { message: "Deu " + (1 + Math.floor(Math.random() * sides)) + " (dado de " + sides + " lados)." };
+        }
+        if (/\bpiada\b|\bme faz rir\b/.test(f)) return { message: ptPick(PT_JOKES) };
+        if (/\bmotiva\w*|\bme inspira\b|\bme anima\b|\bfrase do dia\b/.test(f)) return { message: ptPick(PT_QUOTES) };
+        if (/\b(gera\w*|cria\w*|faz|fazer)\b.*\bsenha\b/.test(f)) {
+            const asked = Number((f.match(/(\d{1,2})\s*(?:caracteres|digitos|letras)?/) || [])[1]) || 16;
+            const length = Math.min(64, Math.max(8, asked));
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*_-+=";
+            const bytes = new Uint32Array(length);
+            crypto.getRandomValues(bytes);
+            let password = "";
+            for (let i = 0; i < length; i += 1) password += chars[bytes[i] % chars.length];
+            return { message: "Senha forte de " + length + " caracteres (não fica salva): " + password, speak: false };
+        }
+
+        // Brawl Stars (jogo)
+        if (/\bbrawl( ?stars?)?\b/.test(f) && /\b(abr\w+|inicia\w*|jog\w+|bora|vamos|quero|chama\w*|abre)\b/.test(f)) {
+            ptOpenApp("brawlstars");
+            return { message: "Abrindo o Brawl Stars. Bom jogo!" };
+        }
+
+        // Abrir apps
+        const appMatch = f.match(/^(?:por favor )?(?:abr(?:ir|a|e)|inicia(?:r)?|chama(?:r)?)\s+(?:o |a |os |as )?(?:app |aplicativo )?(?:do |da )?(whatsapp|zapzap|zap|instagram|insta|spotify|you ?tube|chrome|navegador|google maps|maps|mapas|camera|configuracoes|ajustes|google)(?: por favor)?$/);
+        if (appMatch) {
+            const name = appMatch[1];
+            if (name === "google") { ptOpenLink("https://www.google.com/"); return { message: "Abrindo o Google." }; }
+            const key = { zapzap: "whatsapp", zap: "whatsapp", insta: "instagram", "you tube": "youtube", navegador: "chrome", "google maps": "maps", mapas: "maps", configuracoes: "settings", ajustes: "settings" }[name] || name;
+            ptOpenApp(key);
+            return { message: "Abrindo " + name + ".", speak: false };
+        }
+
+        // YouTube e Google
+        const verb = /\b(pesquis\w+|procur\w+|busc\w+|toc\w+|coloc\w+|poe|bota\w*|assist\w+)\b/;
+        if (/you ?tube/.test(f) && verb.test(f)) {
+            const q = f.replace(verb, " ").replace(/\b(no|na|do|o|um|uma) you ?tube\b/g, " ").replace(/you ?tube/g, " ").replace(/\b(por favor|pra mim|a musica|musica)\b/g, " ").replace(/\s+/g, " ").trim();
+            if (q) { ptOpenLink("https://www.youtube.com/results?search_query=" + encodeURIComponent(q)); return { message: "Procurando “" + q + "” no YouTube. Nada foi reproduzido sozinho." }; }
+            ptOpenApp("youtube");
+            return { message: "Abrindo o YouTube." };
+        }
+        if (/\bgoogle\b|\bgoogla\b/.test(f) && /\b(pesquis\w+|procur\w+|busc\w+|googla)\b/.test(f)) {
+            const q = f.replace(/\b(pesquis\w+|procur\w+|busc\w+|googla\w*)\b/, " ").replace(/\b(no |do )?google\b/g, " ").replace(/\b(por favor|pra mim)\b/g, " ").replace(/\s+/g, " ").trim();
+            if (q) { ptOpenLink("https://www.google.com/search?q=" + encodeURIComponent(q)); return { message: "Pesquisando “" + q + "” no Google." }; }
+        }
+
+        // Mapas
+        const mapMatch = f.match(/^(?:como (?:eu )?(?:chego|chegar|vou|ir)(?: la)? (?:em|no|na|para|pra|ate)|rota (?:para|pra|ate)|navegar (?:para|pra|ate)|me leva(?:r)? (?:para|pra|ate|no|na)|abr(?:ir|a|e) (?:o )?mapa (?:de|do|da))\s+(.+)$/);
+        if (mapMatch) {
+            ptOpenLink("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(mapMatch[1]));
+            return { message: "Abrindo a rota para " + mapMatch[1] + " no mapa." };
+        }
+
+        // WhatsApp com mensagem pronta (você confirma o envio)
+        if (/\b(mand(?:ar|a|e)|envi(?:ar|a|e))\b/.test(f) && /\b(whatsapp|zap)\b/.test(f)) {
+            const number = (f.replace(/[\s()-]/g, "").match(/(\d{10,13})/) || [])[1] || "";
+            const textMatch = String(raw).match(/(?:dizendo|falando|escrevendo|mensagem|msg)\s*:?\s+(.+)$/i);
+            const msg = textMatch ? textMatch[1].trim() : "";
+            const url = "https://wa.me/" + number + (msg ? "?text=" + encodeURIComponent(msg) : "");
+            ptOpenLink(url);
+            return { message: "Abri o WhatsApp" + (msg ? " com a mensagem pronta" : "") + ". Nada foi enviado: é você quem confirma o envio." };
+        }
+
+        // Clima
+        if (/\b(clima|previsao|vai chover|chovendo|temperatura (?:em|de|na|no|do|da|hoje|agora|aqui|amanha))\b/.test(f) && !/\b(ebulicao|fusao|corporal|cpu|processador|maquina)\b/.test(f)) {
+            const cityMatch = String(raw).match(/\b(?:em|de|para|pra|no|na|do|da)\s+([\p{L}][\p{L}\s'-]*?)(?:\s+(?:hoje|amanh[ãa]|agora))?\s*[?.!]*$/iu);
+            let city = cityMatch ? cityMatch[1].trim() : "";
+            if (/^(hoje|amanh[ãa]|agora|aqui|tempo|clima|previs[ãa]o)$/i.test(city)) city = "";
+            if (!city) { try { city = localStorage.getItem(PT_CITY_KEY) || ""; } catch (_) { city = ""; } }
+            if (!city) return { message: "De qual cidade? Fale assim: “clima em Recife”." };
+            try {
+                const geo = await ptFetchJson("https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=" + encodeURIComponent(city));
+                const place = geo.results && geo.results[0];
+                if (!place) return { message: "Não encontrei a cidade “" + city + "”." };
+                try { localStorage.setItem(PT_CITY_KEY, place.name); } catch (_) { /* optional */ }
+                const w = await ptFetchJson("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude + "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1");
+                const c = w.current, d = w.daily;
+                return { message: "Agora em " + place.name + ": " + Math.round(c.temperature_2m) + "°C (sensação " + Math.round(c.apparent_temperature) + "°C), " + (PT_WMO[c.weather_code] || "tempo variável") + ". Hoje: mínima " + Math.round(d.temperature_2m_min[0]) + "°C, máxima " + Math.round(d.temperature_2m_max[0]) + "°C, chance de chuva " + (d.precipitation_probability_max[0] ?? 0) + "%." };
+            } catch (_) { return { message: "Não consegui buscar o clima agora. Confira a internet e tente de novo." }; }
+        }
+
+        // Wikipedia
+        if (/\b(wikipedia|wiki)\b/.test(f)) {
+            const m = String(raw).match(/(?:pesquis\w*|procur\w*|busc\w*)\s+(.+?)\s+(?:na|no)\s+wiki\w*/i) || String(raw).match(/wiki\w*\s*(?:sobre|de|do|da)?\s*(.+)$/i);
+            const q = m ? m[1].trim() : "";
+            if (!q) return { message: "Sobre o que você quer ver na Wikipédia?" };
+            try {
+                const data = await ptFetchJson("https://pt.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(q) + "&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exchars=600&format=json&origin=*");
+                const page = data.query && Object.values(data.query.pages)[0];
+                if (!page || !page.extract) return { message: "Não achei nada na Wikipédia sobre “" + q + "”." };
+                return { message: page.title + ": " + page.extract.trim() };
+            } catch (_) { return { message: "Não consegui consultar a Wikipédia agora." }; }
+        }
+
+        // Bitcoin
+        if (/\b(bitcoin|btc)\b/.test(f)) {
+            try {
+                const data = await ptFetchJson("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=brl,usd");
+                return { message: "Bitcoin agora: " + ptBRL(data.bitcoin.brl) + " (US$ " + Number(data.bitcoin.usd).toLocaleString("pt-BR") + ")." };
+            } catch (_) { return { message: "Não consegui buscar o preço do Bitcoin agora." }; }
+        }
+
+        // Cotação
+        const cur = f.match(/\b(dolar|dolares|euro|euros|libra|libras)\b/);
+        if (cur && /\b(cotacao|quanto|valor|vale|converter|converte|preco|hoje)\b/.test(f)) {
+            const code = cur[1].startsWith("dolar") ? "USD" : cur[1].startsWith("euro") ? "EUR" : "GBP";
+            const name = { USD: "dólar", EUR: "euro", GBP: "libra" }[code];
+            const nm = f.match(/(\d+(?:[.,]\d+)?)/);
+            const amount = nm ? Number(nm[1].replace(",", ".")) : 1;
+            try {
+                const data = await ptFetchJson("https://api.frankfurter.dev/v1/latest?base=" + code + "&symbols=BRL");
+                return { message: amount.toLocaleString("pt-BR") + " " + name + (amount === 1 ? "" : "s") + " = " + ptBRL(amount * data.rates.BRL) + " (cotação do Banco Central Europeu, " + data.date + ")." };
+            } catch (_) { return { message: "Não consegui buscar a cotação agora." }; }
+        }
+        return null;
+    }
+    // ===== PT-TOOLS-END =====
+
     async function sendMessage() {
         if (!messageInput || !sendButton) return;
 
@@ -588,34 +864,41 @@ document.addEventListener("DOMContentLoaded", () => {
         const spokenControl = normalizeVoiceStopPhrase(userText);
         if (voiceConversationActive && VOICE_STOP_PHRASES.has(spokenControl)) {
             stopVoiceConversation(true);
-            showMessage("KALKI", "Voice conversation stopped.", "ai");
-            if (!ttsAutoRead?.checked) speak("Voice conversation stopped.");
+            showMessage("Jarvis", "Conversa por voz encerrada.", "ai");
+            if (!ttsAutoRead?.checked) speak("Conversa por voz encerrada.");
             return;
         }
         const desktopAction = detectDesktopAction(commandText);
         if (desktopAction) {
             showDesktopApprovalCard(desktopAction);
             if (voiceConversationActive) {
-                showMessage("KALKI", "I paused voice listening. Please approve this desktop action on screen before it opens.", "ai");
+                showMessage("Jarvis", "I paused voice listening. Please approve this desktop action on screen before it opens.", "ai");
                 stopVoiceConversation(true, "Waiting for your on-screen approval.");
             }
             return;
         }
+        const ptTool = await runPtTool(userText);
+        if (ptTool) {
+            showMessage("Jarvis", ptTool.message, "ai");
+            if (ptTool.speak !== false && !ttsAutoRead?.checked && !voiceConversationActive) speak(ptTool.message);
+            finishVoiceTurn();
+            return;
+        }
         const everydayTool = detectEverydayTool(commandText);
         const requestedSkill = detectSkill(commandText);
-        if ((everydayTool || requestedSkill) && isExplicitAction(commandText)) {
+        if (BACKEND_COMMAND_URL && (everydayTool || requestedSkill) && isExplicitAction(commandText)) {
             if (requestedSkill === "whatsapp" && handleLocalCommand(commandText)) return;
             try {
                 const result = await sendBackendCommand(commandText);
-                showMessage("KALKI", result.message || "Command received.", "ai");
+                showMessage("Jarvis", result.message || "Comando recebido.", "ai");
                 if (result.url && result.executed && (result.tool === "openYouTube" || result.tool === "openGoogle" || result.tool === "youtubeSearch" || result.tool === "wikipedia")) window.open(result.url, "_blank", "noopener");
                 if (result.notify && result.seconds) {
-                    window.setTimeout(() => { const text = "⏰ Timer complete!"; showMessage("KALKI", text, "ai"); if (!ttsAutoRead?.checked && !voiceConversationActive) speak(text); if (window.Notification && Notification.permission === "granted") new Notification("KALKI", { body: text }); }, result.seconds * 1000);
+                    window.setTimeout(() => { const text = "⏰ Timer complete!"; showMessage("Jarvis", text, "ai"); if (!ttsAutoRead?.checked && !voiceConversationActive) speak(text); if (window.Notification && Notification.permission === "granted") new Notification("Jarvis", { body: text }); }, result.seconds * 1000);
                     if (window.Notification && Notification.permission === "default") Notification.requestPermission().catch(() => {});
                 } else if (result.speak && !ttsAutoRead?.checked && !voiceConversationActive) speak(result.message || "Done");
             } catch (error) {
                 console.error("JARVIS backend bridge error:", error);
-                showMessage("SYSTEM", "Backend command bridge unavailable. Nothing was executed.", "ai");
+                showMessage("SYSTEM", "Esse comando não está disponível no app.", "ai");
             } finally {
                 finishVoiceTurn();
             }
@@ -627,7 +910,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         if (!getApiKey()) {
-            showMessage("KALKI", "I need your Gemini API key before I can generate an AI reply. Settings is open so you can add it locally; no request was sent to Google.", "ai");
+            showMessage("Jarvis", "Preciso da sua chave do Gemini para responder. Abri as Configurações para você colar a chave (grátis no Google AI Studio). Nada foi enviado ainda.", "ai");
             openApiKeySettings();
             if (voiceConversationActive) stopVoiceConversation(true, "Voice chat paused. Add your AI key in Settings to continue.");
             else finishVoiceTurn();
@@ -640,9 +923,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         try {
             const interaction = await analyzeInteraction(userText);
-            if (interaction?.clarification?.question) { showMessage("KALKI", interaction.clarification.question, "ai"); return; }
+            if (interaction?.clarification?.question) { showMessage("Jarvis", interaction.clarification.question, "ai"); return; }
             const reply = await askGemini(interaction);
-            showMessage("KALKI", reply, "ai");
+            showMessage("Jarvis", reply, "ai");
         } catch (error) {
             console.error("JARVIS AI Error:", error);
             showMessage("SYSTEM", error.message, "ai");
@@ -718,7 +1001,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function startVoiceConversation() {
         if (!recognition) {
-            setVoiceModeStatus("Voice input is not supported in this browser. Try Chrome or Edge.", false);
+            setVoiceModeStatus("Este aparelho não reconhece voz nesse navegador.", false);
             return;
         }
         if (voiceConversationActive) return;
@@ -726,10 +1009,10 @@ document.addEventListener("DOMContentLoaded", () => {
         voiceConversationActive = true;
         voiceTurnPending = false;
         if ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window) {
-            setVoiceModeStatus("Voice chat is on. Listening after the greeting…", true);
-            speak("Hi, I’m KALKI. I’m listening.", null);
+            setVoiceModeStatus("Conversa por voz ligada. Já vou ouvir…", true);
+            speak("Oi, eu sou o Jarvis. Pode falar.", null);
         } else {
-            setVoiceModeStatus("Voice chat is on. Speak after the microphone starts.", true);
+            setVoiceModeStatus("Conversa por voz ligada. Pode falar.", true);
             beginVoiceListening();
         }
     }
@@ -755,12 +1038,12 @@ document.addEventListener("DOMContentLoaded", () => {
     function setupVoice() {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
-            setVoiceModeStatus("Voice chat needs a browser with speech recognition, such as Chrome or Edge.", false);
+            setVoiceModeStatus("A conversa por voz precisa de reconhecimento de voz no aparelho.", false);
             return;
         }
 
         recognition = new SpeechRecognition();
-        recognition.lang = voiceInputLanguage?.value || "en-IN";
+        recognition.lang = voiceInputLanguage?.value || "pt-BR";
         recognition.continuous = false;
         recognition.interimResults = false;
 
@@ -771,7 +1054,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 try { recognition.stop(); } catch (_) { /* Stop a late start after the user has exited voice mode. */ }
                 return;
             }
-            setVoiceModeStatus("Listening… speak naturally. Tap ⏹ to stop.", true);
+            setVoiceModeStatus("Ouvindo… pode falar. Toque no botão para parar.", true);
         };
 
         recognition.onresult = (event) => {
@@ -782,7 +1065,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!text || !messageInput || !voiceConversationActive) return;
             messageInput.value = text;
             voiceTurnPending = true;
-            setVoiceModeStatus("Heard you. KALKI is thinking…", true);
+            setVoiceModeStatus("Entendi. Pensando…", true);
             sendMessage();
         };
 
@@ -795,7 +1078,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
             if (voiceConversationActive) {
-                setVoiceModeStatus(code === "no-speech" ? "I didn’t hear anything. Listening again…" : "Voice input paused briefly. Trying again…", true);
+                setVoiceModeStatus(code === "no-speech" ? "Não ouvi nada. Ouvindo de novo…" : "Pausa rápida na voz. Tentando de novo…", true);
                 scheduleVoiceListening(850);
             }
         };
@@ -804,13 +1087,13 @@ document.addEventListener("DOMContentLoaded", () => {
             recognitionStarting = false;
             isListening = false;
             if (!voiceConversationActive || voiceTurnPending || window.speechSynthesis?.speaking) return;
-            setVoiceModeStatus("Listening again…", true);
+            setVoiceModeStatus("Ouvindo de novo…", true);
             scheduleVoiceListening(500);
         };
 
         document.addEventListener("visibilitychange", () => {
             if (document.hidden && voiceConversationActive) {
-                stopVoiceConversation(false, "Voice chat stopped because KALKI is in the background.");
+                stopVoiceConversation(false, "Voice chat stopped because Jarvis is in the background.");
             }
         });
         window.addEventListener("pagehide", () => {
@@ -833,7 +1116,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const subject = shared.title ? `\nTitle: ${shared.title}` : "";
             const body = shared.text ? `\nContent: ${shared.text}` : "\nContent: Shared file content is available for review in the originating app.";
             if (messageInput) { messageInput.value = `${action} this shared content.${subject}${body}\n\n[Draft — review and press Send to approve]`; messageInput.focus(); }
-            showMessage("KALKI", `${action} draft prepared. Review it in the composer; no action was sent or executed.`, "ai");
+            showMessage("Jarvis", `${action} draft prepared. Review it in the composer; no action was sent or executed.`, "ai");
         }));
         window.addEventListener("kalki-share", (event) => {
             shared = event.detail || {};
@@ -867,7 +1150,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!("speechSynthesis" in window)) {
             const option = document.createElement("option");
             option.value = "auto";
-            option.textContent = "Browser default voice";
+            option.textContent = "Voz padrão do aparelho";
             ttsVoiceSelect.replaceChildren(option);
             ttsVoiceSelect.value = "auto";
             return;
@@ -879,7 +1162,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const previous = ttsVoiceSelect.value;
         const autoOption = document.createElement("option");
         autoOption.value = "auto";
-        autoOption.textContent = "Automatic by reply language";
+        autoOption.textContent = "Automática pelo idioma da resposta";
         const options = [autoOption, ...voices.map((voice) => {
             const option = document.createElement("option");
             option.value = voiceOptionValue(voice);
@@ -889,34 +1172,34 @@ document.addEventListener("DOMContentLoaded", () => {
         ttsVoiceSelect.replaceChildren(...options);
         if (saved === "auto") {
             ttsVoiceSelect.value = "auto";
-            if (ttsVoiceHelp) ttsVoiceHelp.textContent = "KALKI will follow the browser’s language-based voice choice.";
+            if (ttsVoiceHelp) ttsVoiceHelp.textContent = "Jarvis will follow the browser’s language-based voice choice.";
             return;
         }
 
         const chosen = voices.find((voice) => voiceOptionValue(voice) === saved)
             || voices.find((voice) => voiceOptionValue(voice) === previous)
-            || voices.find((voice) => voice.lang?.toLowerCase() === (voiceInputLanguage?.value || "en-IN").toLowerCase())
-            || voices.find((voice) => voice.lang?.toLowerCase().startsWith("en-in"))
+            || voices.find((voice) => voice.lang?.toLowerCase() === (voiceInputLanguage?.value || "pt-BR").toLowerCase())
+            || voices.find((voice) => voice.lang?.toLowerCase().startsWith("pt"))
             || voices.find((voice) => voice.default)
             || voices[0];
         if (chosen) {
             ttsVoiceSelect.value = voiceOptionValue(chosen);
             try { localStorage.setItem(TTS_VOICE_KEY, ttsVoiceSelect.value); } catch (_) { /* Keep this choice for this page only. */ }
-            if (ttsVoiceHelp) ttsVoiceHelp.textContent = `KALKI will keep using ${chosen.name} (${chosen.lang}) on this device. Choose a Telugu voice if available for Telugu pronunciation.`;
+            if (ttsVoiceHelp) ttsVoiceHelp.textContent = `Jarvis will keep using ${chosen.name} (${chosen.lang}) on this device. Choose a Telugu voice if available for Telugu pronunciation.`;
         } else {
             ttsVoiceSelect.value = "auto";
-            if (ttsVoiceHelp) ttsVoiceHelp.textContent = "No device voice list is available yet; KALKI will use your browser’s default voice.";
+            if (ttsVoiceHelp) ttsVoiceHelp.textContent = "No device voice list is available yet; Jarvis will use your browser’s default voice.";
         }
     }
 
     function initializeVoiceControls() {
         if (voiceInputLanguage) {
-            let savedLanguage = "en-IN";
+            let savedLanguage = "pt-BR";
             try { savedLanguage = localStorage.getItem(VOICE_INPUT_LANGUAGE_KEY) || savedLanguage; } catch (_) { /* Keep default. */ }
-            if (!["en-IN", "te-IN"].includes(savedLanguage)) savedLanguage = "en-IN";
+            if (!["pt-BR", "en-IN", "te-IN"].includes(savedLanguage)) savedLanguage = "pt-BR";
             voiceInputLanguage.value = savedLanguage;
             voiceInputLanguage.addEventListener("change", () => {
-                const language = voiceInputLanguage.value === "te-IN" ? "te-IN" : "en-IN";
+                const language = ["pt-BR", "te-IN"].includes(voiceInputLanguage.value) ? voiceInputLanguage.value : "en-IN";
                 try { localStorage.setItem(VOICE_INPUT_LANGUAGE_KEY, language); } catch (_) { /* Session-only preference. */ }
                 if (recognition) recognition.lang = language;
                 if (voiceConversationActive) {
@@ -929,8 +1212,8 @@ document.addEventListener("DOMContentLoaded", () => {
             try { localStorage.setItem(TTS_VOICE_KEY, ttsVoiceSelect.value); } catch (_) { /* Use this page's selection only. */ }
             const voice = getSelectedTtsVoice(window.speechSynthesis?.getVoices?.() || []);
             if (ttsVoiceHelp) ttsVoiceHelp.textContent = voice
-                ? `KALKI will keep using ${voice.name} (${voice.lang}) on this device.`
-                : "KALKI will follow the browser’s language-based voice choice.";
+                ? `Jarvis will keep using ${voice.name} (${voice.lang}) on this device.`
+                : "Jarvis will follow the browser’s language-based voice choice.";
         });
         if ("speechSynthesis" in window) {
             populateTtsVoiceOptions();
@@ -945,21 +1228,21 @@ document.addEventListener("DOMContentLoaded", () => {
         catch (_) { ttsAutoRead.checked = false; }
         if (ttsStatus) ttsStatus.textContent = ttsAutoRead.checked
             ? "Text replies will be read aloud automatically. Voice chat always speaks while active."
-            : "Text chat stays quiet unless you tap Read aloud. Voice chat speaks while active.";
+            : "O chat de texto fica em silêncio, a não ser que você toque em “Ouvir”. Na conversa por voz o Jarvis fala sozinho.";
         ttsAutoRead.addEventListener("change", () => {
             try { localStorage.setItem(TTS_AUTO_READ_KEY, String(ttsAutoRead.checked)); }
             catch (_) { /* The per-message speaker remains available if storage is disabled. */ }
             if (ttsStatus) ttsStatus.textContent = ttsAutoRead.checked
                 ? "Text replies will be read aloud automatically. Voice chat always speaks while active."
-                : "Text chat stays quiet unless you tap Read aloud. Voice chat speaks while active.";
+                : "O chat de texto fica em silêncio, a não ser que você toque em “Ouvir”. Na conversa por voz o Jarvis fala sozinho.";
         });
     }
     ttsStopButton?.addEventListener("click", () => {
         stopSpeaking();
-        if (ttsStatus) ttsStatus.textContent = "Speech stopped.";
+        if (ttsStatus) ttsStatus.textContent = "Fala interrompida.";
     });
     if (!("speechSynthesis" in window) && ttsStatus) {
-        ttsStatus.textContent = "This browser does not provide text-to-speech.";
+        ttsStatus.textContent = "Este aparelho não tem leitura em voz alta.";
     }
     desktopPairButton?.addEventListener("click", pairDesktopAgent);
     desktopPairCodeInput?.addEventListener("keydown", (event) => {

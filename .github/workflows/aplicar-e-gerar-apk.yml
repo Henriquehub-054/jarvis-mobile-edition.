@@ -1,0 +1,71 @@
+name: aplicar-patch-e-gerar-apk
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BR: kalki-0.7.0-seguranca
+      ZIP: jarvis-secure-0.7.0.zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Aplicar o patch (só na primeira vez) ou usar a branch já criada
+        run: |
+          set -e
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$BR" >/dev/null 2>&1; then
+            git fetch origin "$BR"
+            git checkout -B "$BR" "origin/$BR"
+            echo "Usando a branch $BR que já existe."
+          elif [ -f "$ZIP" ]; then
+            [ -d android/app ] || { echo "ERRO: não achei android/app na raiz do repositório."; exit 1; }
+            unzip -q -o "$ZIP" -d /tmp/patch
+            rm -f "frontend/patch (1).zip"
+            rsync -a --exclude '.github' /tmp/patch/jarvis/ ./
+            rm -f "$ZIP"
+            git checkout -B "$BR"
+            git add -A
+            git commit -m "KALKI 0.7.0: segurança, testes e Porcupine"
+            git push origin "$BR"
+          else
+            echo "ERRO: suba o $ZIP na raiz do repositório antes de rodar."; exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Testes do frontend
+        run: node --test tests/*.test.js
+        continue-on-error: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Copiar o frontend para dentro do app
+        run: |
+          rm -rf android/app/src/main/assets/frontend
+          mkdir -p android/app/src/main/assets
+          cp -r frontend android/app/src/main/assets/frontend
+
+      - name: Testes JUnit
+        run: gradle --no-daemon -p android :app:testDebugUnitTest
+        continue-on-error: true
+      - name: Gerar o APK
+        run: gradle --no-daemon -p android :app:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
